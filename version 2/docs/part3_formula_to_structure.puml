@@ -1,5 +1,5 @@
 @startuml Part3_Formula_To_Structure
-title Part 3 - Parsed Molecular Map to 3D Structure
+title Part 3 - Turn the Atom Map into a 3D Molecule
 skinparam shadowing false
 skinparam activity {
   BackgroundColor #F7F8FC
@@ -10,35 +10,82 @@ skinparam activity {
 }
 
 start
-:Receive molecular map from Part 2;
-:Stop previous VPython viewer if running;
-:Launch vsepr/vpython_viewer.py;
-:Load map from data/molecule.dat;
-:Load element radii, masses, and colors;
-:Create atom objects from labels and element symbols;
-:Attach atoms using saved connectivity;
-:Add implicit hydrogen and lone-pair attachments;
-
-if (Molecule is cyclic?) then (yes)
-  :Generate cyclic atom layout;
+:Receive the atom map from Part 2;
+:Close the old molecule window,\nif one is still open;
+note right
+  Python starts a separate VPython window.
+  Where in code: main.py -> start_vpython_viewer()
+  Library: Python subprocess -> Popen()
+end note
+:Open the saved atom map;
+if (Can the map be found?) then (yes)
+  :Look up each atom's size,\nweight, and colour;
+  note right
+    These facts come from version 2/data/elements.csv.
+    Where in code: vsepr/element.py
+    -> load_elements()
+  end note
+  :Make a small computer object\nfor each atom;
+  note right
+    Where in code: vsepr/moleculeobj.py
+    -> molecule.__init__()
+    vsepr/element.py -> atom.__init__()
+  end note
+  :Connect the atom objects\nusing the saved map;
+  note right
+    Like joining the right LEGO pieces.
+    Where in code: vsepr/moleculeobj.py
+    -> attachatms()
+  end note
+  :Check whether some atoms make a ring;
+  if (Is there a ring?) then (yes)
+    :Place ring atoms around a circle;
+    note right
+      Where in code: vsepr/moleculeobj.py
+      -> checkcycle() and gencyclic()
+    end note
+  else (no)
+    :Start with a chain-like layout;
+    note right
+      Where in code: vsepr/moleculeobj.py
+      -> genstchain()
+    end note
+  endif
+  :Draw atoms as coloured balls\nand connections as sticks;
+  note right
+    Lone pairs are shown too.
+    VPython draws the balls and sticks.
+    Where in code: vsepr/moleculeobj.py
+    -> _make_spheres() and cylinders()
+    Library: VPython -> sphere(), compound(), cylinder()
+  end note
+  :Open the 3D molecule window;
+  while (Is the window still open?) is (yes)
+    :Gently push unconnected atoms apart;
+    :Move the atoms a little;
+    :Keep connected atoms the right distance apart;
+    :Redraw the picture;
+    note right
+      These steps help the picture settle into shape.
+      Where in code: vsepr/rendering.py
+      -> render() and keep_bond_lengths()
+      Library: VPython draws and updates the scene.
+    end note
+  endwhile (no)
+  :Close the molecule picture;
 else (no)
-  :Generate chain atom layout;
+  :Show an error because the saved map is missing;
 endif
-
-:Create atom spheres, lone-pair shapes,\nand bond cylinders;
-while (VPython viewer remains open?)
-  :Calculate repulsion between non-bonded atoms;
-  :Update atom velocities and positions;
-  :Constrain geometry bond lengths;
-  :Update bond cylinder positions and axes;
-  :Render next 3D frame;
-endwhile (closed)
-:Viewer closes;
 stop
 
-note right
-  A molecular formula alone cannot specify
-  connectivity or geometry. This stage uses the
-  connectivity retained in the parsed molecular map.
+note bottom
+  The formula is like an ingredient list.
+  The atom map is like instructions showing
+  which ingredients join together. The app needs
+  those instructions to draw the right molecule.
+
+  Main files: vsepr/vpython_viewer.py starts the viewer;
+  vsepr/moleculeobj.py builds the atom picture;
+  vsepr/rendering.py moves atoms and redraws it.
 end note
 @enduml

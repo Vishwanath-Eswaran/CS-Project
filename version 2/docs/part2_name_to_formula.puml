@@ -1,5 +1,5 @@
 @startuml Part2_Name_To_Formula
-title Part 2 - Molecule Name or CID to Formula-Level Composition
+title Part 2 - From a Molecule Name to Its Atoms
 skinparam shadowing false
 skinparam activity {
   BackgroundColor #F7F8FC
@@ -10,46 +10,107 @@ skinparam activity {
 }
 
 start
-:Enter molecule name or PubChem CID;
-:POST /api/molecule;
-:Validate identifier and viewer width;
-if (Input valid?) then (yes)
-  :Normalize identifier and check molecule.dat cache;
-  if (Cached molecular map found?) then (yes)
-    :Load cached map and its atom composition;
+:Type a molecule name,\nlike water, or its PubChem number;
+note right
+  A PubChem number is an ID for a molecule.
+  Where in code: static/vpython_page.html
+  -> JavaScript form submit and fetch()
+end note
+:The app checks that your answer is allowed;
+note right
+  It checks that the name is not empty and not too long.
+  It also checks the viewer size.
+  Where in code: main.py -> api_molecule()
+end note
+if (Is the answer okay?) then (yes)
+  :Look in the saved-molecule box first;
+  note right
+    The saved box is version 2/data/molecule.dat.
+    Where in code: vsepr/nameProcessing.py
+    -> load_molecule_map() reads it with Python pickle.
+  end note
+  if (Have we made this molecule before?) then (yes)
+    :Use the saved atom map;
+    note right
+      Like reusing a saved answer instead of looking it up again.
+      Where in code: main.py
+      -> molecule_for_identifier()
+    end note
   else (no)
-    if (Identifier is numeric?) then (yes)
-      :Look up PubChem compound by CID;
-    else (no)
-      :Search PubChem by molecule name;
+    if (Did you enter a number?) then (yes)
+      :Ask PubChem for that molecule number;
+      note right
+        Library: PubChemPy.
+        Where in code: vsepr/nameProcessing.py
+        -> carbon_map() calls Compound.from_cid()
+      end note
+    else (No, a name)
+      :Ask PubChem to find the molecule by name;
+      note right
+        Library: PubChemPy.
+        Where in code: vsepr/nameProcessing.py
+        -> carbon_map() calls get_compounds()
+      end note
     endif
-    if (Compound with isomeric SMILES found?) then (yes)
-      :Read isomeric SMILES;
-      :Parse atom symbols, branches, rings,\nbond orders, and charges;
-      :Read element valence data from elements.csv;
-      :Determine implicit hydrogen counts\nfrom allowed valences;
-      :Count element symbols and hydrogens\nto derive formula-level composition;
-      :Keep parsed bond/connectivity data\nalongside the composition;
-      :Save molecular map to data/molecule.dat;
+    if (Did PubChem find it?) then (yes)
+      :Get the molecule's SMILES description;
+      note right
+        SMILES is a short text recipe for which atoms
+        are joined together.
+        Where in code: vsepr/nameProcessing.py
+        -> carbon_map() calls carbon_map_from_compound()
+      end note
+      if (Did it include that description?) then (yes)
+        :Read the recipe one piece at a time;
+        note right
+          The reader spots atom letters, joins,
+          branches, rings, and bond types.
+          Where in code: vsepr/nameProcessing.py
+          -> carbon_map_from_smiles()
+        end note
+        :Look up what each atom can join to;
+        note right
+          The element list comes from elements.csv.
+          Where in code: vsepr/element.py
+          -> load_elements() reads data/elements.csv
+        end note
+        :Work out missing hydrogen atoms\nand count each kind of atom;
+        note right
+          This gives the molecule's formula,
+          such as how many carbon or hydrogen atoms.
+          Where in code: vsepr/nameProcessing.py
+          -> carbon_map_from_smiles()
+        end note
+        :Save the atoms and their connections;
+        note right
+          This saved map is needed to draw the molecule.
+          Where in code: vsepr/nameProcessing.py
+          -> save_molecule_map() uses Python pickle.dump()
+        end note
+      else (no)
+        :Show an error because the recipe is missing;
+      endif
     else (no)
-      :Return lookup or structure error;
-      :Show error in the browser;
-      stop
+      :Show an error because PubChem found no match;
     endif
   endif
+  if (Did we get an atom map?) then (yes)
+    :Send the atom map to Part 3\nto build the 3D picture;
+  else (no)
+    :Stop this search;
+  endif
 else (no)
-  :Return HTTP 400 validation error;
-  :Show error in the browser;
-  stop
+  :Show an error and ask for a valid answer;
 endif
 
-:Pass molecular map to Part 3;
-stop
+note bottom
+  Simple idea: a formula tells us how many of each atom.
+  The saved recipe also tells us which atoms are connected.
+  We need both to make the right 3D molecule.
 
-note right
-  Formula-level composition is derived from atom
-  counts and implicit hydrogens. The saved map also
-  retains connectivity from SMILES; composition
-  alone is not enough to determine a structure.
+  Main tools: Flask receives your answer in main.py;
+  PubChemPy looks up the molecule in nameProcessing.py;
+  Python pickle saves the atom map in data/molecule.dat.
 end note
+stop
 @enduml

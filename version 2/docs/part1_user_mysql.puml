@@ -1,5 +1,5 @@
 @startuml Part1_User_MySQL
-title Part 1 - User Accounts and MySQL
+title Part 1 - Accounts: What the App Does with Your Details
 skinparam shadowing false
 skinparam activity {
   BackgroundColor #F7F8FC
@@ -10,70 +10,110 @@ skinparam activity {
 }
 
 start
-:Start main.py;
-:Create local data directory;
-:Connect to MySQL;
-:Create database, users table,\nand user_molecules table if needed;
-:Start Flask server;
+:You start the app;
+note right
+  Where in code:
+  main.py -> __main__ starts everything.
+  Flask shows the web pages.
+  vsepr/database.py uses MySQL to keep
+  account and search records.
+end note
+:The app prepares its MySQL tables;
+note right
+  Think of MySQL as a set of organized notebooks.
+  One notebook is for users; another is for searches.
+  Where in code: vsepr/database.py
+  -> initialize_user_database()
+end note
+:The home page asks,\n"Are you signed in?";
+note right
+  The app reads a small local file for the username,
+  then checks that name in the users notebook.
+  Where in code:
+  main.py -> api_session(), get_logged_in_user()
+  vsepr/database.py -> find_user()
+end note
 
-:User opens sign-in page or requests a profile;
-if (Selected action?) then (Register)
-  :POST /api/register;
-  :Validate username, password,\nand class (6-12);
-  if (Valid input and username available?) then (yes)
-    :Insert account in MySQL users;
-    :Write username to data/local/session.txt;
-    :Return registration success;
+if (What do you want to do?) then (Make an account)
+  :Enter username, password,\nand school class;
+  :The app checks your answers;
+  note right
+    The username must be 3-30 characters.
+    The password must be 6-255 characters.
+    The class must be from 6 to 12.
+    Where in code: main.py -> api_register()
+  end note
+  if (Answers okay and name unused?) then (yes)
+    :Save the new account in MySQL;
+    :Remember your username on this computer;
+    :Show "account created";
+    note right
+      Where in code:
+      vsepr/database.py -> create_user()
+      main.py -> set_logged_in_user()
+    end note
   else (no)
-    :Return validation error or username conflict;
+    :Show what needs fixing;
+    note right
+      A name already in use gets a conflict message.
+      Other bad answers get a validation message.
+    end note
   endif
 elseif (Sign in)
-  :POST /api/login;
-  :Validate fields and find account in MySQL;
-  if (Legacy Version 1 hashed account?) then (yes)
-    :Return HTTP 409;
+  :Enter username, password,\nand school class;
+  :The app looks for your account\nand checks the details;
+  if (Do the details match?) then (yes)
+    :Remember your username on this computer;
+    :Show that you are signed in;
+    note right
+      Where in code: main.py -> api_login(),
+      set_logged_in_user()
+    end note
   else (no)
-    if (Password and class match?) then (yes)
-      :Write username to data/local/session.txt;
-      :Return sign-in success;
-    else (no)
-      :Return HTTP 401 authentication error;
-    endif
+    :Show a sign-in error;
   endif
-elseif (Check session)
-  :GET /api/session reads session file;
-  :Check username in MySQL users;
-  if (Account exists?) then (yes)
-    :Return username and class;
+elseif (See your profile)
+  :The app checks who is signed in;
+  if (Found your account?) then (yes)
+    :Show recent searches and suggestions;
+    note right
+      Suggestions can use your class and your own searches.
+      Where in code:
+      main.py -> build_user_profile()
+      vsepr/database.py -> user_database_cursor()
+      MySQL table -> user_molecules
+    end note
   else (no)
-    :Clear stale session and return HTTP 401;
+    :Ask you to sign in;
   endif
-elseif (View profile or recommendations)
-  :GET /api/profile or /api/recommendations;
-  :Read local session and look up account;
+elseif (Search for a molecule)
+  :After making the molecule,\ncheck whether you are signed in;
   if (Signed in?) then (yes)
-    :Query MySQL user_molecules;
-    :Build recent searches, class trends,\nand personal recommendations;
-    :Return profile/recommendation JSON;
+    :Add to your search notebook\nor increase its count;
+    note right
+      Where in code: vsepr/database.py
+      -> remember_user_search()
+      MySQL keeps the name, count, and last search time.
+    end note
   else (no)
-    :Return HTTP 401 sign-in required;
-  endif
-elseif (Record molecule search)
-  :After molecule generation, read local session;
-  if (Signed-in account exists?) then (yes)
-    :Insert or update molecule search count\nand last-searched time in MySQL;
-  else (no)
-    :Skip history or clear stale session;
+    :Show the molecule without saving your search;
   endif
 elseif (Sign out)
-  :POST /api/logout;
-  :Clear data/local/session.txt;
-  :Return signed-out success;
-else (Load app data)
-  :GET /api/data;
-  :Read elements.csv and molecule_names.txt;
-  :Add distinct searched molecule names from MySQL;
-  :Return elements and molecule names as JSON;
+  :Forget the username on this computer;
+  :Show that you are signed out;
+  note right
+    Where in code: main.py -> api_logout(),
+    clear_logged_in_user()
+  end note
+else (Load molecule list)
+  :Read the element and molecule lists;
+  :Add names people have searched for;
+  :Send the lists to the web page;
+  note right
+    Where in code: main.py -> api_data(),
+    load_elements_csv(), load_molecule_names_csv()
+    vsepr/database.py -> list_molecule_names()
+  end note
 endif
 stop
 @enduml
