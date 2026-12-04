@@ -1,0 +1,44 @@
+@startuml Part3_Formula_To_Structure
+title Part 3 - Parsed Molecular Map to 3D Structure
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F7F8FC
+  BorderColor #475569
+  DiamondBackgroundColor #E8EAF6
+  DiamondBorderColor #475569
+  ArrowColor #475569
+}
+
+start
+:Receive molecular map from Part 2;
+:Stop previous VPython viewer if running;
+:Launch vsepr/vpython_viewer.py;
+:Load map from data/molecule.dat;
+:Load element radii, masses, and colors;
+:Create atom objects from labels and element symbols;
+:Attach atoms using saved connectivity;
+:Add implicit hydrogen and lone-pair attachments;
+
+if (Molecule is cyclic?) then (yes)
+  :Generate cyclic atom layout;
+else (no)
+  :Generate chain atom layout;
+endif
+
+:Create atom spheres, lone-pair shapes,\nand bond cylinders;
+while (VPython viewer remains open?)
+  :Calculate repulsion between non-bonded atoms;
+  :Update atom velocities and positions;
+  :Constrain geometry bond lengths;
+  :Update bond cylinder positions and axes;
+  :Render next 3D frame;
+endwhile (closed)
+:Viewer closes;
+stop
+
+note right
+  A molecular formula alone cannot specify
+  connectivity or geometry. This stage uses the
+  connectivity retained in the parsed molecular map.
+end note
+@enduml

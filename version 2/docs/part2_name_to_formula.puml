@@ -1,0 +1,55 @@
+@startuml Part2_Name_To_Formula
+title Part 2 - Molecule Name or CID to Formula-Level Composition
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F7F8FC
+  BorderColor #475569
+  DiamondBackgroundColor #E8EAF6
+  DiamondBorderColor #475569
+  ArrowColor #475569
+}
+
+start
+:Enter molecule name or PubChem CID;
+:POST /api/molecule;
+:Validate identifier and viewer width;
+if (Input valid?) then (yes)
+  :Normalize identifier and check molecule.dat cache;
+  if (Cached molecular map found?) then (yes)
+    :Load cached map and its atom composition;
+  else (no)
+    if (Identifier is numeric?) then (yes)
+      :Look up PubChem compound by CID;
+    else (no)
+      :Search PubChem by molecule name;
+    endif
+    if (Compound with isomeric SMILES found?) then (yes)
+      :Read isomeric SMILES;
+      :Parse atom symbols, branches, rings,\nbond orders, and charges;
+      :Read element valence data from elements.csv;
+      :Determine implicit hydrogen counts\nfrom allowed valences;
+      :Count element symbols and hydrogens\nto derive formula-level composition;
+      :Keep parsed bond/connectivity data\nalongside the composition;
+      :Save molecular map to data/molecule.dat;
+    else (no)
+      :Return lookup or structure error;
+      :Show error in the browser;
+      stop
+    endif
+  endif
+else (no)
+  :Return HTTP 400 validation error;
+  :Show error in the browser;
+  stop
+endif
+
+:Pass molecular map to Part 3;
+stop
+
+note right
+  Formula-level composition is derived from atom
+  counts and implicit hydrogens. The saved map also
+  retains connectivity from SMILES; composition
+  alone is not enough to determine a structure.
+end note
+@enduml

@@ -1,0 +1,79 @@
+@startuml Part1_User_MySQL
+title Part 1 - User Accounts and MySQL
+skinparam shadowing false
+skinparam activity {
+  BackgroundColor #F7F8FC
+  BorderColor #475569
+  DiamondBackgroundColor #E8EAF6
+  DiamondBorderColor #475569
+  ArrowColor #475569
+}
+
+start
+:Start main.py;
+:Create local data directory;
+:Connect to MySQL;
+:Create database, users table,\nand user_molecules table if needed;
+:Start Flask server;
+
+:User opens sign-in page or requests a profile;
+if (Selected action?) then (Register)
+  :POST /api/register;
+  :Validate username, password,\nand class (6-12);
+  if (Valid input and username available?) then (yes)
+    :Insert account in MySQL users;
+    :Write username to data/local/session.txt;
+    :Return registration success;
+  else (no)
+    :Return validation error or username conflict;
+  endif
+elseif (Sign in)
+  :POST /api/login;
+  :Validate fields and find account in MySQL;
+  if (Legacy Version 1 hashed account?) then (yes)
+    :Return HTTP 409;
+  else (no)
+    if (Password and class match?) then (yes)
+      :Write username to data/local/session.txt;
+      :Return sign-in success;
+    else (no)
+      :Return HTTP 401 authentication error;
+    endif
+  endif
+elseif (Check session)
+  :GET /api/session reads session file;
+  :Check username in MySQL users;
+  if (Account exists?) then (yes)
+    :Return username and class;
+  else (no)
+    :Clear stale session and return HTTP 401;
+  endif
+elseif (View profile or recommendations)
+  :GET /api/profile or /api/recommendations;
+  :Read local session and look up account;
+  if (Signed in?) then (yes)
+    :Query MySQL user_molecules;
+    :Build recent searches, class trends,\nand personal recommendations;
+    :Return profile/recommendation JSON;
+  else (no)
+    :Return HTTP 401 sign-in required;
+  endif
+elseif (Record molecule search)
+  :After molecule generation, read local session;
+  if (Signed-in account exists?) then (yes)
+    :Insert or update molecule search count\nand last-searched time in MySQL;
+  else (no)
+    :Skip history or clear stale session;
+  endif
+elseif (Sign out)
+  :POST /api/logout;
+  :Clear data/local/session.txt;
+  :Return signed-out success;
+else (Load app data)
+  :GET /api/data;
+  :Read elements.csv and molecule_names.txt;
+  :Add distinct searched molecule names from MySQL;
+  :Return elements and molecule names as JSON;
+endif
+stop
+@enduml
